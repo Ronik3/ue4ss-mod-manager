@@ -1,3 +1,9 @@
+**Выбор языка / Language:** [Русский](#russian) | [English](#english)
+
+---
+
+<a id="english"></a>
+
 # UE4SS Mod & Keybind Conflict Manager
 
 [![Release](https://img.shields.io/github/v/release/Ronik3/ue4ss-mod-manager?display_name=tag)](https://github.com/Ronik3/ue4ss-mod-manager/releases/latest)
@@ -140,6 +146,8 @@ The tests use temporary directories only and cover mod scanning, archive install
 MIT License. See [LICENSE](LICENSE).
 
 ---
+
+<a id="russian"></a>
 
 # UE4SS Mod & Keybind Conflict Manager
 
