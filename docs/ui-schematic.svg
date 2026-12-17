@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="860" viewBox="0 0 1240 860">
+  <defs>
+    <style>
+      .bg { fill: #0b1017; }
+      .panel { fill: #121a24; stroke: #263547; stroke-width: 1; }
+      .card { fill: #182230; }
+      .card-alt { fill: #151d29; }
+      .text { fill: #e7edf5; font-family: "Segoe UI", Arial, sans-serif; }
+      .muted { fill: #8fa0b5; font-family: "Segoe UI", Arial, sans-serif; }
+      .green { fill: #34d399; font-family: "Segoe UI", Arial, sans-serif; }
+      .red { fill: #f87171; font-family: "Segoe UI", Arial, sans-serif; }
+      .blue { fill: #ffffff; font-family: "Segoe UI", Arial, sans-serif; }
+      .mono { fill: #8fa0b5; font-family: "Consolas", monospace; }
+      .button { fill: #182230; stroke: #263547; stroke-width: 1; }
+      .primary { fill: #3b82f6; }
+      .danger { fill: #7f1d1d; }
+      .banner { fill: #2a1519; stroke: #7f1d1d; stroke-width: 1; }
+      .chip { fill: #182230; }
+      .bar { fill: #182230; }
+      .bar-fill { fill: #3b82f6; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1240" height="860"/>
+
+  <!-- Header -->
+  <rect class="panel" x="18" y="18" width="1204" height="168" rx="16"/>
+  <text class="text" x="40" y="51" font-size="25" font-weight="700">UE4SS Mod &amp; Keybind Conflict Manager</text>
+  <text class="muted" x="40" y="77" font-size="13">Моды, горячие клавиши и обновление UE4SS для Unreal Engine 4/5</text>
+  <text class="muted" x="40" y="105" font-size="13">Папка Win64: D:\SteamLibrary\steamapps\common\MyGame\Binaries\Win64</text>
+  <text class="green" x="40" y="133" font-size="14" font-weight="700">● UE4SS обнаружен</text>
+  <rect class="chip" x="40" y="145" width="112" height="24" rx="6"/>
+  <text class="green" x="50" y="161" font-size="11">dwmapi.dll ✓</text>
+  <rect class="chip" x="158" y="145" width="108" height="24" rx="6"/>
+  <text class="green" x="168" y="161" font-size="11">UE4SS.dll ✓</text>
+  <rect class="chip" x="272" y="145" width="114" height="24" rx="6"/>
+  <text class="green" x="282" y="161" font-size="11">ue4ss/Mods ✓</text>
+
+  <rect class="button" x="842" y="30" width="360" height="34" rx="8"/>
+  <text class="text" x="1022" y="52" font-size="13" text-anchor="middle">Выбрать папку Win64</text>
+  <rect class="button" x="842" y="70" width="360" height="34" rx="8"/>
+  <text class="text" x="1022" y="92" font-size="13" text-anchor="middle">Найти игры Steam</text>
+  <rect class="primary" x="842" y="110" width="360" height="38" rx="8"/>
+  <text class="blue" x="1022" y="134" font-size="14" font-weight="700" text-anchor="middle">Установить / Обновить UE4SS (GitHub)</text>
+  <rect class="bar" x="842" y="160" width="360" height="8" rx="4"/>
+  <rect class="bar-fill" x="842" y="160" width="224" height="8" rx="4"/>
+  <text class="muted" x="842" y="181" font-size="11">Скачивание UE4SS… 62% (5.4 МБ / 8.7 МБ)</text>
+
+  <!-- Mods panel -->
+  <rect class="panel" x="18" y="200" width="590" height="612" rx="16"/>
+  <text class="text" x="36" y="228" font-size="16" font-weight="700">Моды</text>
+  <text class="muted" x="92" y="228" font-size="13">4</text>
+  <rect class="button" x="388" y="212" width="190" height="30" rx="8"/>
+  <text class="text" x="483" y="231" font-size="13" text-anchor="middle">+ Установить мод из .zip</text>
+
+  <!-- Mod row 1 -->
+  <rect class="card" x="30" y="254" width="566" height="70" rx="10"/>
+  <text class="text" x="42" y="279" font-size="14" font-weight="700">ClientAdmin</text>
+  <text class="green" x="42" y="301" font-size="11">Включён — участвует в сканировании клавиш</text>
+  <rect x="432" y="276" width="36" height="18" rx="9" fill="#3b82f6"/>
+  <circle cx="459" cy="285" r="7" fill="#e7edf5"/>
+  <rect class="button" x="478" y="272" width="68" height="30" rx="8"/>
+  <text class="text" x="512" y="291" font-size="11" text-anchor="middle">Открыть</text>
+  <rect class="danger" x="550" y="272" width="42" height="30" rx="8"/>
+  <text class="text" x="571" y="291" font-size="11" text-anchor="middle">Удалить</text>
+
+  <!-- Mod row 2 -->
+  <rect class="card" x="30" y="332" width="566" height="70" rx="10"/>
+  <text class="text" x="42" y="357" font-size="14" font-weight="700">AdminTools</text>
+  <text class="green" x="42" y="379" font-size="11">Включён — участвует в сканировании клавиш</text>
+  <rect x="432" y="354" width="36" height="18" rx="9" fill="#3b82f6"/>
+  <circle cx="459" cy="363" r="7" fill="#e7edf5"/>
+  <rect class="button" x="478" y="350" width="68" height="30" rx="8"/>
+  <text class="text" x="512" y="369" font-size="11" text-anchor="middle">Открыть</text>
+  <rect class="danger" x="550" y="350" width="42" height="30" rx="8"/>
+  <text class="text" x="571" y="369" font-size="11" text-anchor="middle">Удалить</text>
+
+  <!-- Mod row 3 -->
+  <rect class="card" x="30" y="410" width="566" height="70" rx="10"/>
+  <text class="text" x="42" y="435" font-size="14" font-weight="700">CustomCrosshair</text>
+  <text class="muted" x="42" y="457" font-size="11">Выключен — не участвует в сканировании клавиш</text>
+  <rect x="432" y="432" width="36" height="18" rx="9" fill="#334155"/>
+  <circle cx="441" cy="441" r="7" fill="#e7edf5"/>
+  <rect class="button" x="478" y="428" width="68" height="30" rx="8"/>
+  <text class="text" x="512" y="447" font-size="11" text-anchor="middle">Открыть</text>
+  <rect class="danger" x="550" y="428" width="42" height="30" rx="8"/>
+  <text class="text" x="571" y="447" font-size="11" text-anchor="middle">Удалить</text>
+
+  <!-- Mod row 4 -->
+  <rect class="card" x="30" y="488" width="566" height="70" rx="10"/>
+  <text class="text" x="42" y="513" font-size="14" font-weight="700">LuaTelemetry</text>
+  <text class="green" x="42" y="535" font-size="11">Включён — участвует в сканировании клавиш</text>
+  <rect x="432" y="510" width="36" height="18" rx="9" fill="#3b82f6"/>
+  <circle cx="459" cy="519" r="7" fill="#e7edf5"/>
+  <rect class="button" x="478" y="506" width="68" height="30" rx="8"/>
+  <text class="text" x="512" y="525" font-size="11" text-anchor="middle">Открыть</text>
+  <rect class="danger" x="550" y="506" width="42" height="30" rx="8"/>
+  <text class="text" x="571" y="525" font-size="11" text-anchor="middle">Удалить</text>
+
+  <text class="muted" x="42" y="598" font-size="11">Служебная папка shared не отображается в списке модов.</text>
+
+  <!-- Right column -->
+  <!-- Alert banner -->
+  <rect class="banner" x="620" y="200" width="602" height="84" rx="12"/>
+  <text class="red" x="638" y="226" font-size="13" font-weight="700">⚠️ Обнаружены конфликты горячих клавиш:</text>
+  <text class="red" x="638" y="250" font-size="12">⚠️ Конфликт клавиши LAlt: используется одновременно в ClientAdmin, AdminTools</text>
+  <text class="red" x="638" y="270" font-size="12">⚠️ Конфликт клавиши CONTROL + F: используется одновременно в AdminTools, LuaTelemetry</text>
+
+  <!-- Keybinds panel -->
+  <rect class="panel" x="620" y="294" width="602" height="338" rx="16"/>
+  <text class="text" x="638" y="322" font-size="16" font-weight="700">Горячие клавиши</text>
+  <text class="muted" x="780" y="322" font-size="13">4</text>
+
+  <text class="muted" x="640" y="352" font-size="11">Комбинация</text>
+  <text class="muted" x="752" y="352" font-size="11">Мод</text>
+  <text class="muted" x="872" y="352" font-size="11">Файл</text>
+
+  <rect class="card" x="636" y="360" width="570" height="30" rx="0"/>
+  <text class="text" x="646" y="380" font-size="11">LAlt</text>
+  <text class="text" x="752" y="380" font-size="11">ClientAdmin</text>
+  <text class="mono" x="872" y="380" font-size="11">Scripts/main.lua</text>
+  <rect class="card-alt" x="636" y="392" width="570" height="30" rx="0"/>
+  <text class="text" x="646" y="412" font-size="11">LAlt</text>
+  <text class="text" x="752" y="412" font-size="11">AdminTools</text>
+  <text class="mono" x="872" y="412" font-size="11">Scripts/main.lua</text>
+  <rect class="card" x="636" y="424" width="570" height="30" rx="0"/>
+  <text class="text" x="646" y="444" font-size="11">CONTROL + F</text>
+  <text class="text" x="752" y="444" font-size="11">AdminTools</text>
+  <text class="mono" x="872" y="444" font-size="11">Scripts/main.lua</text>
+  <rect class="card-alt" x="636" y="456" width="570" height="30" rx="0"/>
+  <text class="text" x="646" y="476" font-size="11">CONTROL + F</text>
+  <text class="text" x="752" y="476" font-size="11">LuaTelemetry</text>
+  <text class="mono" x="872" y="476" font-size="11">Scripts/main.lua</text>
+  <rect class="card" x="636" y="488" width="570" height="30" rx="0"/>
+  <text class="text" x="646" y="508" font-size="11">F8</text>
+  <text class="text" x="752" y="508" font-size="11">LuaTelemetry</text>
+  <text class="mono" x="872" y="508" font-size="11">Scripts/main.lua</text>
+  <text class="muted" x="640" y="560" font-size="11">Сканируются только включённые моды и только литеральные вызовы Key.*.</text>
+
+  <!-- Settings panel -->
+  <rect class="panel" x="620" y="644" width="602" height="168" rx="16"/>
+  <text class="text" x="638" y="672" font-size="16" font-weight="700">Быстрые настройки UE4SS</text>
+  <rect class="button" x="1110" y="654" width="98" height="28" rx="8"/>
+  <text class="text" x="1159" y="672" font-size="11" text-anchor="middle">Открыть ini</text>
+  <text class="muted" x="638" y="690" font-size="10">D:\...\Win64\ue4ss\UE4SS-settings.ini</text>
+
+  <text class="text" x="638" y="718" font-size="13" font-weight="700">bUseUObjectArrayCache</text>
+  <text class="muted" x="638" y="737" font-size="10">Кэш UObjectArray: ускоряет доступ, но может скрывать новые объекты.</text>
+  <rect x="1152" y="706" width="40" height="20" rx="10" fill="#3b82f6"/>
+  <circle cx="1181" cy="716" r="7" fill="#e7edf5"/>
+
+  <text class="text" x="638" y="761" font-size="13" font-weight="700">EnableAutoReloadingLuaMods</text>
+  <text class="muted" x="638" y="780" font-size="10">Автоматически перезагружать Lua-моды при изменении файлов.</text>
+  <rect x="1152" y="752" width="40" height="20" rx="10" fill="#334155"/>
+  <circle cx="1162" cy="762" r="7" fill="#e7edf5"/>
+
+  <text class="muted" x="638" y="800" font-size="9">Перед первой правкой создаётся резервная копия UE4SS-settings.ini.bak.</text>
+
+  <!-- Footer -->
+  <text class="green" x="24" y="838" font-size="11">✓ Мод «ClientAdmin» включён. Конфликты пересчитаны.</text>
+  <text class="muted" x="1216" y="838" font-size="10" text-anchor="end">Схема интерфейса · UE4SS Mod Manager</text>
+</svg>
