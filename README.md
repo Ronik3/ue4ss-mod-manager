@@ -18,10 +18,17 @@ A lightweight Windows desktop utility for Unreal Engine 4/5 games that use UE4SS
 
 ## Download
 
-Version **1.0.0** is available on the [GitHub Releases page](https://github.com/Ronik3/ue4ss-mod-manager/releases/latest). The release contains the portable `UE4SS-Mod-Manager.exe`; Python is not required.
+Version **1.0.1** is available on the [GitHub Releases page](https://github.com/Ronik3/ue4ss-mod-manager/releases/latest). The release contains the portable `UE4SS-Mod-Manager.exe`; Python is not required.
 
 ## Features
 
+![First-launch language dialog](docs/language-dialog.png)
+
+*The app asks for the interface language in English on first launch.*
+
+- **Bilingual interface (English / Russian)**
+  - On first launch, the app asks **English** or **Русский** (the question is shown in English) and remembers the choice in `config.json`.
+  - The interface can be switched with the language button in the bottom-right corner.
 - **Automatic detection and folder picker**
   - Pick the game's `Win64` folder manually. If you pick the game root, the manager finds its single `Win64` folder automatically.
   - Detects UE4SS files: `dwmapi.dll`, `UE4SS.dll` (in `ue4ss/` or next to the game executable), and `ue4ss/Mods`.
@@ -90,15 +97,16 @@ dist\UE4SS-Mod-Manager.exe
 
 ## Usage
 
-1. Start the app and click **Выбрать папку Win64** (choose the folder containing `*-Win64-Shipping.exe` and `ue4ss/`), or click **Найти игры Steam**.
-2. Check the status chips at the top: `dwmapi.dll`, `UE4SS.dll`, and `ue4ss/Mods`. If UE4SS is missing, install it with **Установить / Обновить UE4SS (GitHub)**.
-3. Toggle mods in the left panel. The keybind list and conflict banner on the right update immediately.
-4. Use **+ Установить мод из .zip** to add a mod. Mods are installed disabled if the archive does not carry an enabled flag; enable them with the switch.
-5. Use the two switches at the bottom right for `bUseUObjectArrayCache` and `EnableAutoReloadingLuaMods`.
+1. On first launch, choose **English** or **Русский** in the language dialog. You can change it later with the language button in the bottom-right corner.
+2. Click **Choose Win64 folder** (choose the folder containing `*-Win64-Shipping.exe` and `ue4ss/`), or click **Find Steam games**.
+3. Check the status chips at the top: `dwmapi.dll`, `UE4SS.dll`, and `ue4ss/Mods`. If UE4SS is missing, install it with **Install / Update UE4SS (GitHub)**.
+4. Toggle mods in the left panel. The keybind list and conflict banner on the right update immediately.
+5. Use **+ Install mod from .zip** to add a mod. Mods are installed disabled if the archive does not carry an enabled flag; enable them with the switch.
+6. Use the two switches at the bottom right for `bUseUObjectArrayCache` and `EnableAutoReloadingLuaMods`.
 
 ## Configuration and safety notes
 
-- The last selected Win64 path is stored in `%APPDATA%\UE4SS-Mod-Manager\config.json`. The manager does not store mod contents anywhere else.
+- The last selected Win64 path and the chosen interface language are stored in `%APPDATA%\UE4SS-Mod-Manager\config.json`. The manager does not store mod contents anywhere else.
 - The app never starts a game. It only reads/writes files selected by the user and downloads the official UE4SS release when you press the update button.
 - `enabled.txt` is synchronized with `mods.txt` for compatibility with both UE4SS v3/v4 style setups.
 - The keybind scanner is static and resolves only literal `Key.*` / `ModifierKey.*` names. Calls whose key comes from a variable (for example the built-in `Keybinds` mod table) cannot be resolved statically and are skipped. `RegisterKeyBindAsync` with literal keys is supported.
@@ -112,7 +120,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q main.py core ui
 ```
 
-The tests use temporary directories only and cover mod scanning, archive installation, keybind parsing/conflicts, INI editing, UPDATER asset selection, download progress/cancellation, safe extraction, configuration, and a UI smoke test. Temporary test folders are removed automatically.
+The tests use temporary directories only and cover mod scanning, archive installation, keybind parsing/conflicts, INI editing, UPDATER asset selection, download progress/cancellation, safe extraction, configuration, English/Russian translation catalogs, first-launch language persistence, runtime language switching, and UI smoke tests in both languages. Temporary test folders are removed automatically.
 
 ## Project structure
 
@@ -121,6 +129,7 @@ The tests use temporary directories only and cover mod scanning, archive install
 ├── main.py
 ├── core/
 │   ├── config.py
+│   ├── i18n.py
 │   ├── keybind_analyzer.py
 │   ├── mod_manager.py
 │   ├── scanner.py
@@ -133,6 +142,7 @@ The tests use temporary directories only and cover mod scanning, archive install
 ├── tests/
 ├── docs/
 │   ├── ui-screenshot.png
+│   ├── language-dialog.png
 │   └── ui-schematic.svg
 ├── build.bat
 ├── requirements.txt
@@ -159,10 +169,17 @@ MIT License. See [LICENSE](LICENSE).
 
 ## Скачать
 
-Версия **1.0.0** доступна на [странице релизов GitHub](https://github.com/Ronik3/ue4ss-mod-manager/releases/latest). В релизе лежит портативный `UE4SS-Mod-Manager.exe`; Python для запуска не нужен.
+Версия **1.0.1** доступна на [странице релизов GitHub](https://github.com/Ronik3/ue4ss-mod-manager/releases/latest). В релизе лежит портативный `UE4SS-Mod-Manager.exe`; Python для запуска не нужен.
 
 ## Возможности
 
+![Окно выбора языка при первом запуске](docs/language-dialog.png)
+
+*При первом запуске приложение спрашивает язык на английском.*
+
+- **Двуязычный интерфейс (English / Русский)**
+  - При первом запуске приложение на английском спрашивает, выбрать **English** или **Русский**, и запоминает выбор в `config.json`.
+  - Язык интерфейса можно сменить кнопкой в правом нижнем углу.
 - **Автоопределение и выбор папки игры**
   - Ручной выбор папки `Win64`. Если выбрать корень игры, менеджер сам найдёт внутри единственную папку `Win64`.
   - Проверка файлов UE4SS: `dwmapi.dll`, `UE4SS.dll` (в `ue4ss/` или рядом с исполняемым файлом игры) и `ue4ss/Mods`.
@@ -231,15 +248,16 @@ dist\UE4SS-Mod-Manager.exe
 
 ## Использование
 
-1. Запустите приложение и нажмите **Выбрать папку Win64** (папка с `*-Win64-Shipping.exe` и `ue4ss/`) или **Найти игры Steam**.
-2. Проверьте индикаторы вверху: `dwmapi.dll`, `UE4SS.dll` и `ue4ss/Mods`. Если UE4SS отсутствует, установите его кнопкой **Установить / Обновить UE4SS (GitHub)**.
-3. Переключайте моды в левой панели — список горячих клавиш и баннер конфликтов справа обновляются сразу.
-4. Для добавления мода используйте **+ Установить мод из .zip**. Если в архиве нет флага включения, мод установится выключенным; включите его переключателем.
-5. Два переключателя в правом нижнем углу меняют `bUseUObjectArrayCache` и `EnableAutoReloadingLuaMods`.
+1. При первом запуске выберите **English** или **Русский** в окне выбора языка. Позже язык можно сменить кнопкой в правом нижнем углу.
+2. Нажмите **Выбрать папку Win64** (папка с `*-Win64-Shipping.exe` и `ue4ss/`) или **Найти игры Steam**.
+3. Проверьте индикаторы вверху: `dwmapi.dll`, `UE4SS.dll` и `ue4ss/Mods`. Если UE4SS отсутствует, установите его кнопкой **Установить / Обновить UE4SS (GitHub)**.
+4. Переключайте моды в левой панели — список горячих клавиш и баннер конфликтов справа обновляются сразу.
+5. Для добавления мода используйте **+ Установить мод из .zip**. Если в архиве нет флага включения, мод установится выключенным; включите его переключателем.
+6. Два переключателя в правом нижнем углу меняют `bUseUObjectArrayCache` и `EnableAutoReloadingLuaMods`.
 
 ## Конфигурация и безопасность
 
-- Последний выбранный путь Win64 хранится в `%APPDATA%\UE4SS-Mod-Manager\config.json`. Другие данные о модах менеджер нигде не сохраняет.
+- Последний выбранный путь Win64 и выбранный язык интерфейса хранятся в `%APPDATA%\UE4SS-Mod-Manager\config.json`. Другие данные о модах менеджер нигде не сохраняет.
 - Приложение никогда не запускает игру. Оно только читает/изменяет выбранные пользователем файлы и скачивает официальный релиз UE4SS по нажатию кнопки обновления.
 - `enabled.txt` синхронизируется с `mods.txt` для совместимости с установками в стиле UE4SS v3/v4.
 - Сканер горячих клавиш статический и понимает только литеральные имена `Key.*` / `ModifierKey.*`. Вызовы, где клавиша берётся из переменной (например, таблица встроенного мода `Keybinds`), статически разобрать нельзя — они пропускаются. `RegisterKeyBindAsync` с литеральными клавишами поддерживается.
@@ -253,7 +271,7 @@ python -m unittest discover -s tests -v
 python -m compileall -q main.py core ui
 ```
 
-Тесты используют только временные каталоги и проверяют сканирование модов, установку архивов, разбор и конфликты горячих клавиш, редактирование INI, выбор ассета обновления, прогресс/отмену загрузки, безопасную распаковку, конфигурацию и GUI smoke-тест. Временные папки удаляются автоматически.
+Тесты используют только временные каталоги и проверяют сканирование модов, установку архивов, разбор и конфликты горячих клавиш, редактирование INI, выбор ассета обновления, прогресс/отмену загрузки, безопасную распаковку, конфигурацию, каталоги переводов English/Русский, сохранение выбора языка при первом запуске, переключение языка в работающем приложении и GUI smoke-тесты на обоих языках. Временные папки удаляются автоматически.
 
 ## Структура проекта
 
@@ -262,6 +280,7 @@ python -m compileall -q main.py core ui
 ├── main.py
 ├── core/
 │   ├── config.py
+│   ├── i18n.py
 │   ├── keybind_analyzer.py
 │   ├── mod_manager.py
 │   ├── scanner.py
@@ -274,6 +293,7 @@ python -m compileall -q main.py core ui
 ├── tests/
 ├── docs/
 │   ├── ui-screenshot.png
+│   ├── language-dialog.png
 │   └── ui-schematic.svg
 ├── build.bat
 ├── requirements.txt

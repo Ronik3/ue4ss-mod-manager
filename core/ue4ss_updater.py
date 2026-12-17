@@ -14,8 +14,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import __version__
+from .i18n import DEFAULT_LANGUAGE, translate
+
 API_URL = "https://api.github.com/repos/UE4SS-RE/RE-UE4SS/releases/latest"
-USER_AGENT = "UE4SS-Mod-Manager/1.0"
+USER_AGENT = f"UE4SS-Mod-Manager/{__version__}"
 CHUNK_SIZE = 128 * 1024
 _RELEASE_ASSET_RE = re.compile(r"^UE4SS_v.*\.zip$", re.IGNORECASE)
 
@@ -58,7 +61,10 @@ CancelEvent = threading.Event | None
 
 
 def fetch_latest_release(
-    *, timeout: float = 25.0, api_url: str = API_URL
+    *,
+    timeout: float = 25.0,
+    api_url: str = API_URL,
+    language: str = DEFAULT_LANGUAGE,
 ) -> ReleaseInfo:
     request = urllib.request.Request(
         api_url,
@@ -80,12 +86,18 @@ def fetch_latest_release(
             pass
         suffix = f": {detail}" if detail else ""
         raise UE4SSUpdateError(
-            f"GitHub API вернул HTTP {exc.code}{suffix}"
+            translate(
+                language, "updater.http_error", code=exc.code, suffix=suffix
+            )
         ) from exc
     except urllib.error.URLError as exc:
-        raise UE4SSUpdateError(f"Не удалось связаться с GitHub: {exc.reason}") from exc
+        raise UE4SSUpdateError(
+            translate(language, "updater.connection_error", reason=exc.reason)
+        ) from exc
     except (TimeoutError, OSError, ValueError) as exc:
-        raise UE4SSUpdateError(f"Не удалось получить данные релиза: {exc}") from exc
+        raise UE4SSUpdateError(
+            translate(language, "updater.release_data_error", error=exc)
+        ) from exc
 
     assets = []
     for item in payload.get("assets", []):
@@ -119,7 +131,9 @@ def _version_key(asset_name: str) -> tuple[int, ...]:
         return ()
 
 
-def select_release_asset(release: ReleaseInfo) -> ReleaseAsset:
+def select_release_asset(
+    release: ReleaseInfo, *, language: str = DEFAULT_LANGUAGE
+) -> ReleaseAsset:
     """Pick the normal ``UE4SS_v*.zip`` asset, never zDEV/PDB builds."""
     candidates: list[ReleaseAsset] = []
     for asset in release.assets:
@@ -131,10 +145,13 @@ def select_release_asset(release: ReleaseInfo) -> ReleaseAsset:
             continue
         candidates.append(asset)
     if not candidates:
-        available = ", ".join(asset.name for asset in release.assets) or "нет файлов"
+        available = ", ".join(asset.name for asset in release.assets) or translate(
+            language, "updater.no_assets"
+        )
         raise UE4SSUpdateError(
-            "В последнем релизе UE4SS не найден обычный архив UE4SS_v*.zip "
-            f"(доступно: {available})."
+            translate(
+                language, "updater.no_standard_asset", available=available
+            )
         )
     return max(candidates, key=lambda asset: (_version_key(asset.name), asset.name))
 
@@ -148,6 +165,7 @@ def download_file(
     timeout: float = 30.0,
     expected_size: int | None = None,
     chunk_size: int = CHUNK_SIZE,
+    language: str = DEFAULT_LANGUAGE,
 ) -> int:
     """Stream *url* into *destination*, reporting bytes downloaded."""
     destination = Path(destination)
@@ -169,7 +187,9 @@ def download_file(
             with destination.open("wb") as sink:
                 while True:
                     if cancel_event is not None and cancel_event.is_set():
-                        raise DownloadCancelled("Загрузка отменена.")
+                        raise DownloadCancelled(
+                            translate(language, "updater.download_cancelled")
+                        )
                     chunk = response.read(chunk_size)
                     if not chunk:
                         break
@@ -179,15 +199,26 @@ def download_file(
                         progress_callback(downloaded, total)
             if total is not None and downloaded != total:
                 raise UE4SSUpdateError(
-                    f"Загрузка прервана: получено {downloaded} из {total} байт."
+                    translate(
+                        language,
+                        "updater.download_incomplete",
+                        downloaded=downloaded,
+                        total=total,
+                    )
                 )
             return downloaded
     except urllib.error.HTTPError as exc:
         raise UE4SSUpdateError(
-            f"Не удалось скачать архив UE4SS: HTTP {exc.code}."
+            translate(language, "updater.download_http_error", code=exc.code)
         ) from exc
     except urllib.error.URLError as exc:
-        raise UE4SSUpdateError(f"Ошибка сети при загрузке UE4SS: {exc.reason}") from exc
+        raise UE4SSUpdateError(
+            translate(
+                language,
+                "updater.download_network_error",
+                reason=exc.reason,
+            )
+        ) from exc
     except Exception:
         if not existed:
             try:
@@ -197,18 +228,28 @@ def download_file(
         raise
 
 
-def _safe_zip_parts(name: str) -> tuple[str, ...]:
+def _safe_zip_parts(
+    name: str, *, language: str = DEFAULT_LANGUAGE
+) -> tuple[str, ...]:
     raw = name.replace("\\", "/")
     parts = tuple(part for part in raw.split("/") if part not in ("", "."))
     if any(part == ".." for part in parts):
-        raise UE4SSUpdateError(f"Небезопасный путь в архиве: {name!r}")
+        raise UE4SSUpdateError(
+            translate(
+                language, "updater.unsafe_archive_path", name=repr(name)
+            )
+        )
     if parts and re.match(r"^[A-Za-z]:$", parts[0]):
-        raise UE4SSUpdateError(f"Путь с диском в архиве: {name!r}")
+        raise UE4SSUpdateError(
+            translate(language, "updater.drive_path", name=repr(name))
+        )
     return parts
 
 
 def _payload_prefix(
     files: list[tuple[tuple[str, ...], zipfile.ZipInfo]],
+    *,
+    language: str = DEFAULT_LANGUAGE,
 ) -> tuple[str, ...]:
     prefixes: list[tuple[str, ...]] = []
     for parts, _info in files:
@@ -219,7 +260,7 @@ def _payload_prefix(
                 break
     if not prefixes:
         raise UE4SSUpdateError(
-            "В архиве не найден ue4ss/UE4SS.dll — это не обычная сборка UE4SS."
+            translate(language, "updater.missing_payload_dll")
         )
     return min(prefixes, key=len)
 
@@ -230,27 +271,32 @@ def extract_ue4ss_archive(
     *,
     version: str = "",
     asset_name: str = "",
+    language: str = DEFAULT_LANGUAGE,
 ) -> UpdateResult:
     """Install a UE4SS ZIP into Win64 without overwriting existing mod files."""
     win64_dir = Path(win64_dir)
     if not win64_dir.is_dir():
-        raise UE4SSUpdateError(f"Папка игры не найдена: {win64_dir}")
+        raise UE4SSUpdateError(
+            translate(language, "updater.game_folder_missing", path=win64_dir)
+        )
     zip_path = Path(zip_path)
     try:
         archive = zipfile.ZipFile(zip_path)
     except (OSError, zipfile.BadZipFile) as exc:
-        raise UE4SSUpdateError("Скачанный файл не является корректным ZIP-архивом.") from exc
+        raise UE4SSUpdateError(
+            translate(language, "updater.invalid_zip")
+        ) from exc
 
     with archive:
         raw_files: list[tuple[tuple[str, ...], zipfile.ZipInfo]] = []
         for info in archive.infolist():
             if info.is_dir():
                 continue
-            parts = _safe_zip_parts(info.filename)
+            parts = _safe_zip_parts(info.filename, language=language)
             if not parts or parts[0] == "__MACOSX":
                 continue
             raw_files.append((parts, info))
-        prefix = _payload_prefix(raw_files)
+        prefix = _payload_prefix(raw_files, language=language)
         payload_files: list[tuple[tuple[str, ...], zipfile.ZipInfo]] = []
         for parts, info in raw_files:
             prefix_cf = tuple(part.casefold() for part in prefix)
@@ -265,7 +311,9 @@ def extract_ue4ss_archive(
                 continue
             payload_files.append((relative, info))
         if not payload_files:
-            raise UE4SSUpdateError("Архив не содержит файлов UE4SS.")
+            raise UE4SSUpdateError(
+                translate(language, "updater.archive_no_files")
+            )
 
         with tempfile.TemporaryDirectory(prefix="ue4ss-extract-") as temporary:
             payload_root = Path(temporary) / "payload"
@@ -277,7 +325,11 @@ def extract_ue4ss_archive(
                     destination.resolve().relative_to(root_resolved)
                 except (OSError, ValueError) as exc:
                     raise UE4SSUpdateError(
-                        f"Небезопасный путь в архиве: {info.filename!r}"
+                        translate(
+                            language,
+                            "updater.unsafe_archive_path",
+                            name=repr(info.filename),
+                        )
                     ) from exc
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(info) as source, destination.open("wb") as sink:
@@ -288,7 +340,9 @@ def extract_ue4ss_archive(
                 for path in payload_root.rglob("*")
                 if path.name.casefold() == "ue4ss.dll"
             ):
-                raise UE4SSUpdateError("В архиве отсутствует UE4SS.dll.")
+                raise UE4SSUpdateError(
+                    translate(language, "updater.dll_missing")
+                )
 
             files_written = 0
             mod_files_skipped = 0
@@ -309,7 +363,11 @@ def extract_ue4ss_archive(
                         continue
                     if destination.is_dir():
                         raise UE4SSUpdateError(
-                            f"Не удалось обновить файл {relative}: на его месте папка."
+                            translate(
+                                language,
+                                "updater.file_is_directory",
+                                path=relative,
+                            )
                         )
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, destination)
@@ -332,11 +390,14 @@ def install_latest_ue4ss(
     cancel_event: CancelEvent = None,
     api_url: str = API_URL,
     timeout: float = 25.0,
+    language: str = DEFAULT_LANGUAGE,
 ) -> UpdateResult:
     """Fetch GitHub's latest release, download it and merge it into Win64."""
     win64_dir = Path(win64_dir)
     if not win64_dir.is_dir():
-        raise UE4SSUpdateError(f"Папка игры не найдена: {win64_dir}")
+        raise UE4SSUpdateError(
+            translate(language, "updater.game_folder_missing", path=win64_dir)
+        )
 
     def status(message: str) -> None:
         if status_callback is not None:
@@ -344,16 +405,24 @@ def install_latest_ue4ss(
 
     def check_cancel() -> None:
         if cancel_event is not None and cancel_event.is_set():
-            raise DownloadCancelled("Операция отменена.")
+            raise DownloadCancelled(
+                translate(language, "updater.operation_cancelled")
+            )
 
-    status("Проверка последнего релиза UE4SS на GitHub…")
+    status(translate(language, "updater.status_checking"))
     check_cancel()
-    release = fetch_latest_release(timeout=timeout, api_url=api_url)
-    asset = select_release_asset(release)
+    release = fetch_latest_release(
+        timeout=timeout, api_url=api_url, language=language
+    )
+    asset = select_release_asset(release, language=language)
     check_cancel()
     with tempfile.TemporaryDirectory(prefix="ue4ss-update-") as temporary:
         archive_path = Path(temporary) / asset.name
-        status(f"Скачивание {asset.name}…")
+        status(
+            translate(
+                language, "updater.status_downloading", name=asset.name
+            )
+        )
         download_file(
             asset.download_url,
             archive_path,
@@ -361,12 +430,18 @@ def install_latest_ue4ss(
             cancel_event=cancel_event,
             timeout=timeout,
             expected_size=asset.size or None,
+            language=language,
         )
         check_cancel()
-        status(f"Распаковка {asset.name}…")
+        status(
+            translate(
+                language, "updater.status_extracting", name=asset.name
+            )
+        )
         return extract_ue4ss_archive(
             archive_path,
             win64_dir,
             version=release.tag_name,
             asset_name=asset.name,
+            language=language,
         )

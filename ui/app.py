@@ -6,6 +6,7 @@ import os
 import queue
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from tkinter import StringVar, filedialog, messagebox
 
@@ -13,6 +14,12 @@ import customtkinter as ctk
 
 from core import __version__
 from core.config import ConfigStore
+from core.i18n import (
+    DEFAULT_LANGUAGE,
+    SUPPORTED_LANGUAGES,
+    normalize_language,
+    translate,
+)
 from core.keybind_analyzer import KeybindReport, analyze_keybinds
 from core.mod_manager import (
     InvalidModArchiveError,
@@ -59,29 +66,32 @@ SETTING_SPECS = (
     (
         "bUseUObjectArrayCache",
         "bUseUObjectArrayCache",
-        "Кэш UObjectArray (может скрывать новые объекты).",
+        "settings.uobject_cache",
         "true",
         "false",
     ),
     (
         "EnableAutoReloadingLuaMods",
         "EnableAutoReloadingLuaMods",
-        "Автоперезагрузка Lua-модов при изменении файлов.",
+        "settings.auto_reload",
         "1",
         "0",
     ),
 )
 
 
-def format_bytes(value: int | None) -> str:
+def format_bytes(value: int | None, language: str = DEFAULT_LANGUAGE) -> str:
     if value is None:
         return "?"
     size = float(value)
-    for unit in ("Б", "КБ", "МБ", "ГБ"):
-        if size < 1024 or unit == "ГБ":
-            return f"{size:.1f} {unit}" if unit != "Б" else f"{int(size)} {unit}"
+    units = ("B", "KB", "MB", "GB") if language == "en" else ("Б", "КБ", "МБ", "ГБ")
+    for unit in units:
+        if size < 1024 or unit == units[-1]:
+            if unit == units[0]:
+                return f"{int(size)} {unit}"
+            return f"{size:.1f} {unit}"
         size /= 1024.0
-    return f"{size:.1f} ГБ"
+    return f"{size:.1f} {units[-1]}"
 
 
 class UE4SSModManagerApp(ctk.CTk):
@@ -90,8 +100,16 @@ class UE4SSModManagerApp(ctk.CTk):
         config_store: ConfigStore | None = None,
         *,
         auto_steam_scan: bool = True,
+        language: str | None = None,
     ) -> None:
         super().__init__()
+        self.config_store = config_store or ConfigStore()
+        if language is not None:
+            self._language = normalize_language(language)
+        else:
+            self._language = normalize_language(
+                self.config_store.language or DEFAULT_LANGUAGE
+            )
         self.title(f"UE4SS Mod & Keybind Conflict Manager {__version__}")
         self.geometry("1240x850")
         self.minsize(1040, 760)
@@ -99,7 +117,6 @@ class UE4SSModManagerApp(ctk.CTk):
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(1, weight=1)
 
-        self.config_store = config_store or ConfigStore()
         self.game_dir: Path | None = None
         self.mod_manager: ModManager | None = None
         self.ue4ss_settings: UE4SSSettings | None = None
@@ -134,6 +151,9 @@ class UE4SSModManagerApp(ctk.CTk):
         self.font_body = ctk.CTkFont(family="Segoe UI", size=13)
         self.font_small = ctk.CTkFont(family="Segoe UI", size=11)
         self.font_mono = ctk.CTkFont(family="Consolas", size=11)
+
+    def _t(self, key: str, **values: object) -> str:
+        return translate(self._language, key, **values)
 
     def _secondary_button(self, parent, **kwargs) -> ctk.CTkButton:
         options = {
@@ -176,14 +196,14 @@ class UE4SSModManagerApp(ctk.CTk):
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
             left,
-            text="Моды, горячие клавиши и обновление UE4SS для Unreal Engine 4/5",
+            text=self._t("header.subtitle"),
             font=self.font_body,
             text_color=MUTED,
             anchor="w",
         ).grid(row=1, column=0, sticky="w", pady=(3, 0))
         self._path_label = ctk.CTkLabel(
             left,
-            text="Папка Win64: не выбрана",
+            text=self._t("header.path_none"),
             font=self.font_body,
             text_color=MUTED,
             anchor="w",
@@ -194,7 +214,7 @@ class UE4SSModManagerApp(ctk.CTk):
 
         self._status_label = ctk.CTkLabel(
             left,
-            text="● UE4SS: папка не выбрана",
+            text=self._t("header.status_none"),
             font=self.font_h3,
             text_color=MUTED,
             anchor="w",
@@ -223,21 +243,21 @@ class UE4SSModManagerApp(ctk.CTk):
 
         self._choose_button = self._secondary_button(
             right,
-            text="Выбрать папку Win64",
+            text=self._t("header.choose_folder"),
             width=360,
             command=self._choose_folder,
         )
         self._choose_button.grid(row=0, column=0, sticky="ew", pady=(0, 8))
         self._steam_button = self._secondary_button(
             right,
-            text="Найти игры Steam",
+            text=self._t("header.find_steam"),
             width=360,
             command=self._start_steam_scan_from_button,
         )
         self._steam_button.grid(row=1, column=0, sticky="ew", pady=(0, 8))
         self._update_button = ctk.CTkButton(
             right,
-            text="Установить / Обновить UE4SS (GitHub)",
+            text=self._t("header.update_ue4ss"),
             width=360,
             height=38,
             corner_radius=8,
@@ -327,7 +347,7 @@ class UE4SSModManagerApp(ctk.CTk):
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 10))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            header, text="Моды", font=self.font_h2, text_color=TEXT
+            header, text=self._t("mods.title"), font=self.font_h2, text_color=TEXT
         ).grid(row=0, column=0, sticky="w")
         self._mod_count_label = ctk.CTkLabel(
             header, text="0", font=self.font_body, text_color=MUTED
@@ -335,7 +355,7 @@ class UE4SSModManagerApp(ctk.CTk):
         self._mod_count_label.grid(row=0, column=1, sticky="e", padx=(0, 10))
         self._install_zip_button = self._secondary_button(
             header,
-            text="+ Установить мод из .zip",
+            text=self._t("mods.install_zip"),
             width=190,
             height=32,
             command=self._install_mod_zip,
@@ -369,7 +389,7 @@ class UE4SSModManagerApp(ctk.CTk):
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 8))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            header, text="Горячие клавиши", font=self.font_h2, text_color=TEXT
+            header, text=self._t("keybinds.title"), font=self.font_h2, text_color=TEXT
         ).grid(row=0, column=0, sticky="w")
         self._keybind_count_label = ctk.CTkLabel(
             header, text="0", font=self.font_body, text_color=MUTED
@@ -407,11 +427,11 @@ class UE4SSModManagerApp(ctk.CTk):
         header.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 2))
         header.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            header, text="Быстрые настройки UE4SS", font=self.font_h2, text_color=TEXT
+            header, text=self._t("settings.title"), font=self.font_h2, text_color=TEXT
         ).grid(row=0, column=0, sticky="w")
         self._open_settings_button = self._secondary_button(
             header,
-            text="Открыть ini",
+            text=self._t("settings.open_ini"),
             width=100,
             height=28,
             command=self._open_settings_file,
@@ -420,7 +440,7 @@ class UE4SSModManagerApp(ctk.CTk):
 
         self._settings_status_label = ctk.CTkLabel(
             panel,
-            text="UE4SS-settings.ini не найден.",
+            text=self._t("settings.missing"),
             font=self.font_small,
             text_color=MUTED,
             anchor="w",
@@ -429,7 +449,7 @@ class UE4SSModManagerApp(ctk.CTk):
             row=1, column=0, sticky="w", padx=16, pady=(0, 4)
         )
 
-        for index, (key, title, description, true_token, false_token) in enumerate(
+        for index, (key, title, description_key, true_token, false_token) in enumerate(
             SETTING_SPECS, start=2
         ):
             row = ctk.CTkFrame(panel, fg_color="transparent")
@@ -444,7 +464,7 @@ class UE4SSModManagerApp(ctk.CTk):
             ).grid(row=0, column=0, sticky="w")
             ctk.CTkLabel(
                 row,
-                text=description,
+                text=self._t(description_key),
                 font=self.font_small,
                 text_color=MUTED,
                 anchor="w",
@@ -472,7 +492,7 @@ class UE4SSModManagerApp(ctk.CTk):
 
         self._settings_note = ctk.CTkLabel(
             panel,
-            text="Перед первой правкой создаётся резервная копия UE4SS-settings.ini.bak.",
+            text=self._t("settings.backup_note"),
             font=self.font_small,
             text_color=MUTED,
             anchor="w",
@@ -487,25 +507,72 @@ class UE4SSModManagerApp(ctk.CTk):
         footer.grid(row=2, column=0, sticky="ew", padx=24, pady=(0, 12))
         self._footer_label = ctk.CTkLabel(
             footer,
-            text="Готово",
+            text=self._t("footer.ready"),
             font=self.font_small,
             text_color=MUTED,
             anchor="w",
         )
         self._footer_label.pack(side="left")
+        self._language_button = self._secondary_button(
+            footer,
+            text=self._t("language.switch_button"),
+            width=190,
+            height=28,
+            font=self.font_small,
+            command=self._toggle_language,
+        )
+        self._language_button.pack(side="right")
+
+    # ----------------------------------------------------------- language
+    def _toggle_language(self) -> None:
+        if self._updating or self._steam_scan_running:
+            self._set_footer(
+                self._t("footer.operation_in_progress"), "error"
+            )
+            return
+        self._set_language("ru" if self._language == "en" else "en")
+
+    def _set_language(self, language: str) -> None:
+        selected = normalize_language(language)
+        if selected == self._language:
+            return
+        self._language = selected
+        save_error: OSError | None = None
+        try:
+            self.config_store.language = selected
+        except OSError as exc:
+            save_error = exc
+        self._rebuild_ui()
+        if save_error is not None:
+            self._set_footer(
+                self._t("language.save_failed", error=save_error), "error"
+            )
+        else:
+            self._set_footer(self._t("footer.language_changed"), "success")
+
+    def _rebuild_ui(self) -> None:
+        for child in self.winfo_children():
+            child.destroy()
+        self._steam_dialog = None
+        self._chip_labels = {}
+        self._settings_switches = {}
+        self._build_header()
+        self._build_content()
+        self._build_footer()
+        self._load_initial_state()
 
     # -------------------------------------------------------------- state
     def _load_initial_state(self) -> None:
         saved = self.config_store.game_dir
         if saved is None:
             self._clear_game_dir()
-            self._set_footer(
-                "Выберите папку Win64 или найдите игру Steam с установленным UE4SS."
-            )
+            self._set_footer(self._t("footer.choose_game"))
             return
         if not saved.is_dir():
             self._clear_game_dir()
-            self._set_footer(f"Сохранённая папка не найдена: {saved}", "error")
+            self._set_footer(
+                self._t("footer.saved_missing", path=saved), "error"
+            )
             return
         resolved = find_win64_folder(saved) or saved
         self._apply_game_dir(resolved, source="config", persist=False)
@@ -525,7 +592,9 @@ class UE4SSModManagerApp(ctk.CTk):
                 try:
                     self.config_store.game_dir = self.game_dir
                 except OSError as exc:
-                    self._set_footer(f"Не удалось сохранить config.json: {exc}", "error")
+                    self._set_footer(
+                        self._t("footer.config_save_error", error=exc), "error"
+                    )
             mods_dir = mods_dir_for(self.game_dir)
             self.mod_manager = ModManager(mods_dir) if mods_dir is not None else None
             settings_path = settings_path_for(self.game_dir)
@@ -537,12 +606,16 @@ class UE4SSModManagerApp(ctk.CTk):
             self.ue4ss_settings = None
 
         self._refresh_all()
-        if source == "Steam":
-            self._set_footer(f"Найдена игра Steam с UE4SS: {self.game_dir}", "success")
-        elif source == "Выбор папки":
-            self._set_footer(f"Выбрана папка Win64: {self.game_dir}", "success")
+        if source == "steam":
+            self._set_footer(
+                self._t("footer.steam_found", path=self.game_dir), "success"
+            )
+        elif source == "folder":
+            self._set_footer(
+                self._t("footer.folder_selected", path=self.game_dir), "success"
+            )
         elif source == "config":
-            self._set_footer(f"Загружена последняя папка: {self.game_dir}")
+            self._set_footer(self._t("footer.loaded_last", path=self.game_dir))
 
     def _clear_game_dir(self) -> None:
         self._apply_game_dir(None, persist=False)
@@ -552,7 +625,7 @@ class UE4SSModManagerApp(ctk.CTk):
             return
         initial = str(self.game_dir or Path.home())
         chosen = filedialog.askdirectory(
-            title="Выберите папку Win64 игры",
+            title=self._t("folder.choose_title"),
             initialdir=initial,
             mustexist=True,
             parent=self,
@@ -563,13 +636,12 @@ class UE4SSModManagerApp(ctk.CTk):
         resolved = find_win64_folder(selected)
         if resolved is None:
             messagebox.showwarning(
-                "Папка не подходит",
-                "Выберите папку Win64, где лежит *-Win64-Shipping.exe, "
-                "или корень игры, внутри которого есть такая папка.",
+                self._t("folder.invalid_title"),
+                self._t("folder.invalid_message"),
                 parent=self,
             )
             return
-        self._apply_game_dir(resolved, source="Выбор папки")
+        self._apply_game_dir(resolved, source="folder")
 
     # ---------------------------------------------------------- Steam scan
     def _auto_steam_scan(self) -> None:
@@ -588,7 +660,7 @@ class UE4SSModManagerApp(ctk.CTk):
             return
         self._steam_scan_running = True
         self._update_action_buttons()
-        self._set_footer("Поиск установленных игр Steam с UE4SS…")
+        self._set_footer(self._t("footer.steam_scanning"))
         thread = threading.Thread(
             target=self._steam_scan_worker,
             args=(show_dialog, startup),
@@ -615,14 +687,14 @@ class UE4SSModManagerApp(ctk.CTk):
             if show_dialog:
                 messagebox.showinfo(
                     "Steam",
-                    "В библиотеках Steam не найдено игр с установленным UE4SS.",
+                    self._t("steam.no_games_message"),
                     parent=self,
                 )
             elif not startup:
-                self._set_footer("Игры Steam с UE4SS не найдены.")
+                self._set_footer(self._t("footer.steam_none"))
             return
         if len(games) == 1:
-            self._apply_game_dir(games[0], source="Steam")
+            self._apply_game_dir(games[0], source="steam")
             return
         if show_dialog or startup:
             self._show_steam_dialog(games)
@@ -633,7 +705,9 @@ class UE4SSModManagerApp(ctk.CTk):
         if show_dialog:
             messagebox.showerror("Steam", message, parent=self)
         else:
-            self._set_footer(f"Ошибка поиска Steam: {message}", "error")
+            self._set_footer(
+                self._t("footer.steam_error", error=message), "error"
+            )
 
     def _show_steam_dialog(self, games: list[Path]) -> None:
         if self._steam_dialog is not None:
@@ -648,7 +722,7 @@ class UE4SSModManagerApp(ctk.CTk):
 
         dialog = ctk.CTkToplevel(self)
         self._steam_dialog = dialog
-        dialog.title("Найти игры Steam")
+        dialog.title(self._t("steam.dialog_title"))
         dialog.geometry("760x460")
         dialog.minsize(560, 340)
         dialog.configure(fg_color=APP_BG)
@@ -661,14 +735,14 @@ class UE4SSModManagerApp(ctk.CTk):
 
         ctk.CTkLabel(
             outer,
-            text="Установленные игры Steam с UE4SS",
+            text=self._t("steam.dialog_heading"),
             font=self.font_h2,
             text_color=TEXT,
             anchor="w",
         ).grid(row=0, column=0, sticky="w", pady=(0, 4))
         ctk.CTkLabel(
             outer,
-            text="Выберите папку Win64, с которой будет работать менеджер.",
+            text=self._t("steam.dialog_subtitle"),
             font=self.font_body,
             text_color=MUTED,
             anchor="w",
@@ -716,7 +790,7 @@ class UE4SSModManagerApp(ctk.CTk):
             dialog.destroy()
             self._steam_dialog = None
             if value:
-                self._apply_game_dir(Path(value), source="Steam")
+                self._apply_game_dir(Path(value), source="steam")
 
         def close() -> None:
             try:
@@ -727,12 +801,12 @@ class UE4SSModManagerApp(ctk.CTk):
             self._steam_dialog = None
 
         cancel_button = self._secondary_button(
-            buttons, text="Отмена", width=120, command=close
+            buttons, text=self._t("steam.cancel"), width=120, command=close
         )
         cancel_button.pack(side="left", padx=(0, 8))
         choose_button = ctk.CTkButton(
             buttons,
-            text="Выбрать",
+            text=self._t("steam.choose"),
             width=120,
             height=34,
             corner_radius=8,
@@ -773,27 +847,29 @@ class UE4SSModManagerApp(ctk.CTk):
 
     def _refresh_status(self) -> None:
         if self.game_dir is None:
-            self._path_label.configure(text="Папка Win64: не выбрана")
+            self._path_label.configure(text=self._t("header.path_none"))
             self._status_label.configure(
-                text="● UE4SS: папка не выбрана", text_color=MUTED
+                text=self._t("header.status_none"), text_color=MUTED
             )
             for key, label in self._chip_labels.items():
                 label.configure(text=f"{self._chip_text(key)} —", text_color=MUTED)
             return
 
-        self._path_label.configure(text=f"Папка Win64: {self.game_dir}")
+        self._path_label.configure(
+            text=self._t("header.path", path=self.game_dir)
+        )
         status = detect_ue4ss(self.game_dir)
         if status.detected:
             self._status_label.configure(
-                text="● UE4SS обнаружен", text_color=SUCCESS
+                text=self._t("header.status_detected"), text_color=SUCCESS
             )
         elif status.exe_found or status.ue4ss_dir:
             self._status_label.configure(
-                text="● UE4SS установлен не полностью", text_color=WARN
+                text=self._t("header.status_incomplete"), text_color=WARN
             )
         else:
             self._status_label.configure(
-                text="● UE4SS не обнаружен", text_color=DANGER
+                text=self._t("header.status_missing"), text_color=DANGER
             )
         for key, present in (
             ("dwmapi", status.dwmapi),
@@ -824,9 +900,9 @@ class UE4SSModManagerApp(ctk.CTk):
             self._mod_count_label.configure(text="0")
             self._install_zip_button.configure(state="disabled")
             if self.game_dir is None:
-                text = "Сначала выберите папку Win64 игры."
+                text = self._t("mods.select_game")
             else:
-                text = "Папка ue4ss/Mods не найдена.\nУстановите UE4SS кнопкой «Установить / Обновить UE4SS»."
+                text = self._t("mods.mods_dir_missing")
             ctk.CTkLabel(
                 scroll,
                 text=text,
@@ -841,7 +917,7 @@ class UE4SSModManagerApp(ctk.CTk):
             mods = self.mod_manager.list_mods()
         except OSError as exc:
             mods = []
-            self._set_footer(f"Ошибка чтения модов: {exc}", "error")
+            self._set_footer(self._t("mods.read_error", error=exc), "error")
         self._mods = mods
         self._mod_count_label.configure(text=str(len(mods)))
         self._install_zip_button.configure(
@@ -851,7 +927,7 @@ class UE4SSModManagerApp(ctk.CTk):
         if not mods:
             ctk.CTkLabel(
                 scroll,
-                text="Моды не найдены.\nУстановите мод из .zip — он появится здесь.",
+                text=self._t("mods.empty"),
                 font=self.font_body,
                 text_color=MUTED,
                 justify="center",
@@ -873,9 +949,9 @@ class UE4SSModManagerApp(ctk.CTk):
                 wraplength=220,
             ).grid(row=0, column=0, sticky="w", padx=(12, 8), pady=(9, 0))
             detail_text = (
-                "Включён — участвует в сканировании"
+                self._t("mods.enabled_detail")
                 if mod.enabled
-                else "Выключен — не участвует в сканировании"
+                else self._t("mods.disabled_detail")
             )
             ctk.CTkLabel(
                 row,
@@ -907,14 +983,14 @@ class UE4SSModManagerApp(ctk.CTk):
             )
 
             open_button = self._secondary_button(
-                row, text="Открыть", width=76, height=30
+                row, text=self._t("mods.open"), width=76, height=30
             )
             open_button.grid(row=0, column=2, rowspan=2, padx=(4, 4))
             open_button.configure(command=lambda item=mod: self._open_mod_folder(item))
 
             delete_button = ctk.CTkButton(
                 row,
-                text="Удалить",
+                text=self._t("mods.delete"),
                 width=76,
                 height=30,
                 corner_radius=8,
@@ -941,11 +1017,11 @@ class UE4SSModManagerApp(ctk.CTk):
 
         if not report.bindings:
             if self.mod_manager is None:
-                text = "Нет данных: выберите игру с UE4SS."
+                text = self._t("keybinds.no_game")
             elif not report.scanned_mods:
-                text = "Нет включённых модов для сканирования."
+                text = self._t("keybinds.no_enabled")
             else:
-                text = "Включённые моды не содержат распознанных вызовов RegisterKeyBind."
+                text = self._t("keybinds.no_calls")
             ctk.CTkLabel(
                 scroll,
                 text=text,
@@ -956,7 +1032,11 @@ class UE4SSModManagerApp(ctk.CTk):
             ).grid(row=0, column=0, columnspan=3, sticky="ew", pady=44)
             return
 
-        headers = ("Комбинация", "Мод", "Файл")
+        headers = (
+            self._t("keybinds.col_combo"),
+            self._t("keybinds.col_mod"),
+            self._t("keybinds.col_file"),
+        )
         for column, title in enumerate(headers):
             ctk.CTkLabel(
                 scroll,
@@ -1000,33 +1080,37 @@ class UE4SSModManagerApp(ctk.CTk):
     def _render_conflict_banner(self, report: KeybindReport) -> None:
         if self.game_dir is None or self.mod_manager is None:
             self._conflict_label.configure(
-                text="Проверка конфликтов недоступна — выберите игру с UE4SS.",
+                text=self._t("keybinds.conflicts_unavailable"),
                 text_color=MUTED,
             )
             self._set_banner_colors(INFO_BG, BORDER)
             return
         if not report.scanned_mods:
             self._conflict_label.configure(
-                text="Нет включённых модов для проверки конфликтов.",
+                text=self._t("keybinds.conflicts_no_enabled"),
                 text_color=MUTED,
             )
             self._set_banner_colors(INFO_BG, BORDER)
             return
         if not report.conflicts:
             self._conflict_label.configure(
-                text="✓ Конфликтов горячих клавиш не найдено.",
+                text=self._t("keybinds.conflicts_none"),
                 text_color=SUCCESS,
             )
             self._set_banner_colors(SUCCESS_BG, SUCCESS_BORDER)
             return
 
         lines = [
-            "⚠️ Обнаружены конфликты горячих клавиш:",
+            self._t("keybinds.conflicts_found_header"),
         ]
         for conflict in report.conflicts:
             mods_text = ", ".join(conflict.mods)
             lines.append(
-                f"⚠️ Конфликт клавиши {conflict.combo}: используется одновременно в {mods_text}"
+                self._t(
+                    "keybinds.conflict_line",
+                    combo=conflict.combo,
+                    mods=mods_text,
+                )
             )
         self._conflict_label.configure(
             text="\n".join(lines),
@@ -1044,12 +1128,12 @@ class UE4SSModManagerApp(ctk.CTk):
         if not available:
             if self.game_dir is not None:
                 self._settings_status_label.configure(
-                    text="UE4SS-settings.ini не найден рядом с ue4ss/.",
+                    text=self._t("settings.missing_near"),
                     text_color=MUTED,
                 )
             else:
                 self._settings_status_label.configure(
-                    text="UE4SS-settings.ini не найден.", text_color=MUTED
+                    text=self._t("settings.missing"), text_color=MUTED
                 )
             self._open_settings_button.configure(state="disabled")
             for switch in self._settings_switches.values():
@@ -1095,6 +1179,14 @@ class UE4SSModManagerApp(ctk.CTk):
                 else "disabled"
             )
         )
+        if hasattr(self, "_language_button"):
+            self._language_button.configure(
+                state=(
+                    "disabled"
+                    if (updating or self._steam_scan_running)
+                    else "normal"
+                )
+            )
 
     def _on_toggle_mod(self, mod: ModInfo, switch: ctk.CTkSwitch) -> None:
         if self._updating:
@@ -1102,7 +1194,7 @@ class UE4SSModManagerApp(ctk.CTk):
                 switch.select()
             else:
                 switch.deselect()
-            self._set_footer("Дождитесь завершения обновления UE4SS.", "error")
+            self._set_footer(self._t("footer.update_in_progress"), "error")
             return
         if self.mod_manager is None:
             return
@@ -1115,13 +1207,17 @@ class UE4SSModManagerApp(ctk.CTk):
             else:
                 switch.deselect()
             messagebox.showerror(
-                "Ошибка переключения",
-                f"Не удалось переключить мод «{mod.name}»:\n{exc}",
+                self._t("mods.toggle_error_title"),
+                self._t("mods.toggle_error", name=mod.name, error=exc),
                 parent=self,
             )
             return
         self._set_footer(
-            f"Мод «{mod.name}» {'включён' if enabled else 'выключен'}.", "success"
+            self._t(
+                "footer.mod_enabled" if enabled else "footer.mod_disabled",
+                name=mod.name,
+            ),
+            "success",
         )
         self.after(10, self._refresh_mods_and_keybinds)
 
@@ -1133,13 +1229,13 @@ class UE4SSModManagerApp(ctk.CTk):
 
     def _delete_mod(self, mod: ModInfo) -> None:
         if self._updating:
-            self._set_footer("Дождитесь завершения обновления UE4SS.", "error")
+            self._set_footer(self._t("footer.update_in_progress"), "error")
             return
         if self.mod_manager is None:
             return
         confirmed = messagebox.askyesno(
-            "Удалить мод",
-            f"Удалить мод «{mod.name}» целиком?\nВсе файлы папки мода будут удалены.",
+            self._t("mods.delete_title"),
+            self._t("mods.delete_confirm", name=mod.name),
             parent=self,
         )
         if not confirmed:
@@ -1148,28 +1244,33 @@ class UE4SSModManagerApp(ctk.CTk):
             self.mod_manager.delete_mod(mod.name)
         except (OSError, FileNotFoundError) as exc:
             messagebox.showerror(
-                "Ошибка удаления",
-                f"Не удалось удалить мод «{mod.name}»:\n{exc}",
+                self._t("mods.delete_error_title"),
+                self._t("mods.delete_error", name=mod.name, error=exc),
                 parent=self,
             )
             return
-        self._set_footer(f"Мод «{mod.name}» удалён.", "success")
+        self._set_footer(
+            self._t("footer.mod_deleted", name=mod.name), "success"
+        )
         self._refresh_mods_and_keybinds()
 
     def _install_mod_zip(self) -> None:
         if self._updating:
-            self._set_footer("Дождитесь завершения обновления UE4SS.", "error")
+            self._set_footer(self._t("footer.update_in_progress"), "error")
             return
         if self.mod_manager is None:
             messagebox.showinfo(
-                "Мод не установлен",
-                "Сначала выберите игру с папкой ue4ss/Mods.",
+                self._t("mods.install_no_game_title"),
+                self._t("mods.install_no_game"),
                 parent=self,
             )
             return
         zip_name = filedialog.askopenfilename(
-            title="Выберите .zip с модом UE4SS",
-            filetypes=[("ZIP-архивы", "*.zip"), ("Все файлы", "*.*")],
+            title=self._t("mods.choose_zip_title"),
+            filetypes=[
+                (self._t("mods.zip_filetype"), "*.zip"),
+                (self._t("mods.all_files"), "*.*"),
+            ],
             parent=self,
         )
         if not zip_name:
@@ -1179,8 +1280,8 @@ class UE4SSModManagerApp(ctk.CTk):
             installed = self.mod_manager.install_from_zip(zip_path)
         except ModAlreadyExistsError as exc:
             replace = messagebox.askyesno(
-                "Мод уже установлен",
-                f"Мод «{exc.mod_name}» уже существует.\nЗаменить его файлы?",
+                self._t("mods.exists_title"),
+                self._t("mods.exists_message", name=exc.mod_name),
                 parent=self,
             )
             if not replace:
@@ -1191,27 +1292,27 @@ class UE4SSModManagerApp(ctk.CTk):
                 )
             except (InvalidModArchiveError, OSError) as inner:
                 messagebox.showerror(
-                    "Ошибка установки",
-                    f"Не удалось установить мод:\n{inner}",
+                    self._t("mods.install_error_title"),
+                    self._t("mods.install_error", error=inner),
                     parent=self,
                 )
                 return
         except (InvalidModArchiveError, OSError) as exc:
             messagebox.showerror(
-                "Ошибка установки",
-                f"Не удалось установить мод:\n{exc}",
+                self._t("mods.install_error_title"),
+                self._t("mods.install_error", error=exc),
                 parent=self,
             )
             return
 
         installed_text = ", ".join(installed)
-        self._set_footer(f"Установлены моды: {installed_text}.", "success")
+        self._set_footer(
+            self._t("mods.installed_footer", names=installed_text), "success"
+        )
         self._refresh_mods_and_keybinds()
         messagebox.showinfo(
-            "Мод установлен",
-            f"Установлены моды: {installed_text}.\n"
-            "Включите нужные моды переключателем — после этого они участвуют "
-            "в сканировании горячих клавиш.",
+            self._t("mods.installed_title"),
+            self._t("mods.installed_message", names=installed_text),
             parent=self,
         )
 
@@ -1224,7 +1325,7 @@ class UE4SSModManagerApp(ctk.CTk):
     ) -> None:
         if self._updating:
             switch.configure(state="disabled")
-            self._set_footer("Дождитесь завершения обновления UE4SS.", "error")
+            self._set_footer(self._t("footer.update_in_progress"), "error")
             return
         settings = self.ue4ss_settings
         if settings is None or not settings.exists:
@@ -1241,8 +1342,8 @@ class UE4SSModManagerApp(ctk.CTk):
         except OSError as exc:
             switch.select() if not desired else switch.deselect()
             messagebox.showerror(
-                "Ошибка настроек",
-                f"Не удалось изменить {key}:\n{exc}",
+                self._t("settings.error_title"),
+                self._t("settings.error", key=key, error=exc),
                 parent=self,
             )
             return
@@ -1250,13 +1351,14 @@ class UE4SSModManagerApp(ctk.CTk):
             token = true_token if desired else false_token
             if result.backup_created:
                 self._set_footer(
-                    f"{key} = {token} сохранено. "
-                    "Создан бэкап UE4SS-settings.ini.bak.",
+                    self._t(
+                        "settings.saved_backup", key=key, token=token
+                    ),
                     "success",
                 )
             else:
                 self._set_footer(
-                    f"{key} = {token} сохранено.",
+                    self._t("settings.saved", key=key, token=token),
                     "success",
                 )
 
@@ -1272,10 +1374,12 @@ class UE4SSModManagerApp(ctk.CTk):
             if sys.platform.startswith("win") and hasattr(os, "startfile"):
                 os.startfile(str(path))  # type: ignore[attr-defined]
             else:  # pragma: no cover - development fallback
-                messagebox.showinfo("Путь", str(path), parent=self)
+                messagebox.showinfo(
+                    self._t("path.fallback_title"), str(path), parent=self
+                )
         except OSError as exc:
             messagebox.showerror(
-                "Не удалось открыть", f"{path}\n{exc}", parent=self
+                self._t("path.open_error_title"), f"{path}\n{exc}", parent=self
             )
 
     # ------------------------------------------------------------- updater
@@ -1284,14 +1388,18 @@ class UE4SSModManagerApp(ctk.CTk):
             return
         if self.game_dir is None:
             messagebox.showinfo(
-                "Сначала выберите игру",
-                "Выберите папку Win64 игры, в которую нужно установить UE4SS.",
+                self._t("update.select_game_title"),
+                self._t("update.select_game_message"),
                 parent=self,
             )
             return
         if not self.game_dir.is_dir():
             messagebox.showerror(
-                "Папка не найдена", f"Папка не существует:\n{self.game_dir}", parent=self
+                self._t("update.folder_missing_title"),
+                self._t(
+                    "update.folder_missing_message", path=self.game_dir
+                ),
+                parent=self,
             )
             return
 
@@ -1303,13 +1411,13 @@ class UE4SSModManagerApp(ctk.CTk):
         self._progress_mode = "determinate"
         self._update_progress.set(0)
         self._update_status_label.configure(
-            text="Подготовка к обновлению…", text_color=MUTED
+            text=self._t("update.preparing"), text_color=MUTED
         )
-        self._set_footer("Запущена установка / обновление UE4SS…")
+        self._set_footer(self._t("footer.ue4ss_update_started"))
         self._refresh_settings_controls()
         thread = threading.Thread(
             target=self._update_worker,
-            args=(self.game_dir, self._cancel_event),
+            args=(self.game_dir, self._cancel_event, self._language),
             daemon=True,
         )
         thread.start()
@@ -1319,7 +1427,12 @@ class UE4SSModManagerApp(ctk.CTk):
         for switch in self._settings_switches.values():
             switch.configure(state=state)
 
-    def _update_worker(self, game_dir: Path, cancel_event: threading.Event) -> None:
+    def _update_worker(
+        self,
+        game_dir: Path,
+        cancel_event: threading.Event,
+        language: str,
+    ) -> None:
         def progress(downloaded: int, total: int | None) -> None:
             self._events.put(("update_progress", downloaded, total))
 
@@ -1332,6 +1445,7 @@ class UE4SSModManagerApp(ctk.CTk):
                 progress_callback=progress,
                 status_callback=status,
                 cancel_event=cancel_event,
+                language=language,
             )
         except DownloadCancelled:
             self._events.put(("update_cancelled",))
@@ -1341,10 +1455,10 @@ class UE4SSModManagerApp(ctk.CTk):
             self._events.put(("update_done", result))
 
     def _handle_update_status(self, message: str) -> None:
-        if message.startswith("Скачивание"):
+        if message.startswith(("Downloading ", "Скачивание ")):
             self._set_progress_determinate(0.0)
             self._update_status_label.configure(text=message, text_color=TEXT)
-        elif message.startswith("Распаковка"):
+        elif message.startswith(("Extracting ", "Распаковка ")):
             self._set_progress_indeterminate(message)
         else:
             self._set_progress_indeterminate(message)
@@ -1373,13 +1487,18 @@ class UE4SSModManagerApp(ctk.CTk):
             fraction = downloaded / total
             self._update_progress.set(max(0.0, min(1.0, fraction)))
             percent = int(fraction * 100)
-            text = (
-                f"Скачивание UE4SS… {percent}% "
-                f"({format_bytes(downloaded)} / {format_bytes(total)})"
+            text = self._t(
+                "update.downloading_percent",
+                percent=percent,
+                downloaded=format_bytes(downloaded, self._language),
+                total=format_bytes(total, self._language),
             )
         else:
             self._update_progress.set(0)
-            text = f"Скачивание UE4SS… {format_bytes(downloaded)}"
+            text = self._t(
+                "update.downloading",
+                size=format_bytes(downloaded, self._language),
+            )
         self._update_status_label.configure(text=text, text_color=TEXT)
 
     def _finish_update_ui(self) -> None:
@@ -1392,27 +1511,37 @@ class UE4SSModManagerApp(ctk.CTk):
     def _handle_update_done(self, result: UpdateResult) -> None:
         self._finish_update_ui()
         self._refresh_all()
-        version = result.version or "последней версии"
-        message = (
-            f"UE4SS {version} установлен или обновлён.\n"
-            f"Записано файлов: {result.files_written}.\n"
-            f"Существующих файлов в ue4ss/Mods не перезаписано: "
-            f"{result.mod_files_skipped}.\n"
-            "Пользовательские моды сохранены."
+        if result.version:
+            headline = self._t(
+                "update.done_version", version=result.version
+            )
+        else:
+            headline = self._t("update.done_no_version")
+        details = self._t(
+            "update.done_details",
+            files_written=result.files_written,
+            mod_files_skipped=result.mod_files_skipped,
         )
-        self._set_footer(message.splitlines()[0], "success")
-        messagebox.showinfo("UE4SS обновлён", message, parent=self)
+        message = f"{headline}\n{details}"
+        self._set_footer(headline, "success")
+        messagebox.showinfo(
+            self._t("update.done_title"), message, parent=self
+        )
 
     def _handle_update_error(self, message: str) -> None:
         self._finish_update_ui()
         self._refresh_settings()
-        self._set_footer(f"Ошибка обновления UE4SS: {message}", "error")
-        messagebox.showerror("Ошибка обновления UE4SS", message, parent=self)
+        self._set_footer(
+            self._t("footer.ue4ss_update_error", error=message), "error"
+        )
+        messagebox.showerror(
+            self._t("update.error_title"), message, parent=self
+        )
 
     def _handle_update_cancelled(self) -> None:
         self._finish_update_ui()
         self._refresh_settings()
-        self._set_footer("Обновление UE4SS отменено.")
+        self._set_footer(self._t("footer.ue4ss_update_cancelled"))
 
     # ------------------------------------------------------------- events
     def _drain_events(self) -> None:
@@ -1471,7 +1600,131 @@ def configure_theme() -> None:
     ctk.set_default_color_theme("blue")
 
 
+def prompt_language() -> str:
+    """Ask for the interface language in English on first launch."""
+    chooser = ctk.CTk()
+    chooser.withdraw()
+    selected = {"language": DEFAULT_LANGUAGE}
+
+    dialog = ctk.CTkToplevel(chooser)
+    dialog.title(translate("en", "language.title"))
+    dialog.geometry("500x300")
+    dialog.resizable(False, False)
+    dialog.configure(fg_color=APP_BG)
+    dialog.grid_columnconfigure(0, weight=1)
+    dialog.grid_rowconfigure(0, weight=1)
+
+    card = ctk.CTkFrame(
+        dialog,
+        fg_color=PANEL_BG,
+        corner_radius=16,
+        border_width=1,
+        border_color=BORDER,
+    )
+    card.grid(row=0, column=0, sticky="nsew", padx=18, pady=18)
+    card.grid_columnconfigure(0, weight=1)
+
+    ctk.CTkLabel(
+        card,
+        text="UE4SS Mod & Keybind Conflict Manager",
+        font=ctk.CTkFont(family="Segoe UI", size=15, weight="bold"),
+        text_color=ACCENT,
+        anchor="w",
+    ).grid(row=0, column=0, sticky="w", padx=20, pady=(20, 6))
+    ctk.CTkLabel(
+        card,
+        text=translate("en", "language.heading"),
+        font=ctk.CTkFont(family="Segoe UI", size=24, weight="bold"),
+        text_color=TEXT,
+        anchor="w",
+    ).grid(row=1, column=0, sticky="w", padx=20)
+    ctk.CTkLabel(
+        card,
+        text=translate("en", "language.subtitle"),
+        font=ctk.CTkFont(family="Segoe UI", size=13),
+        text_color=MUTED,
+        justify="left",
+        anchor="w",
+        wraplength=420,
+    ).grid(row=2, column=0, sticky="w", padx=20, pady=(6, 18))
+
+    buttons = ctk.CTkFrame(card, fg_color="transparent")
+    buttons.grid(row=3, column=0, sticky="ew", padx=20, pady=(0, 20))
+    buttons.grid_columnconfigure(0, weight=1, uniform="language")
+    buttons.grid_columnconfigure(1, weight=1, uniform="language")
+
+    def choose(language: str) -> None:
+        selected["language"] = normalize_language(language)
+        try:
+            dialog.grab_release()
+        except Exception:
+            pass
+        dialog.destroy()
+
+    english_button = ctk.CTkButton(
+        buttons,
+        text=translate("en", "language.english"),
+        height=44,
+        corner_radius=10,
+        fg_color=ACCENT,
+        hover_color=ACCENT_HOVER,
+        text_color="#ffffff",
+        font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+        command=lambda: choose("en"),
+    )
+    english_button.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+    russian_button = ctk.CTkButton(
+        buttons,
+        text=translate("en", "language.russian"),
+        height=44,
+        corner_radius=10,
+        fg_color=CARD_BG,
+        hover_color=BORDER_HOVER,
+        border_width=1,
+        border_color=BORDER,
+        text_color=TEXT,
+        font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
+        command=lambda: choose("ru"),
+    )
+    russian_button.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+
+    dialog.protocol("WM_DELETE_WINDOW", lambda: choose(DEFAULT_LANGUAGE))
+    dialog.update_idletasks()
+    width, height = 500, 300
+    x = max(0, (dialog.winfo_screenwidth() - width) // 2)
+    y = max(0, (dialog.winfo_screenheight() - height) // 2)
+    dialog.geometry(f"{width}x{height}+{x}+{y}")
+    try:
+        dialog.grab_set()
+        dialog.lift()
+        dialog.focus_force()
+    except Exception:
+        pass
+    chooser.wait_window(dialog)
+    chooser.destroy()
+    return selected["language"]
+
+
+def resolve_startup_language(
+    config_store: ConfigStore,
+    *,
+    prompt: Callable[[], str] | None = None,
+) -> str:
+    """Return the saved language, prompting and persisting it on first launch."""
+    stored = config_store.language
+    if stored in SUPPORTED_LANGUAGES:
+        return stored
+    chosen = normalize_language((prompt or prompt_language)())
+    try:
+        config_store.language = chosen
+    except OSError:
+        pass
+    return chosen
+
+
 def run() -> None:
     configure_theme()
-    app = UE4SSModManagerApp()
+    config_store = ConfigStore()
+    language = resolve_startup_language(config_store)
+    app = UE4SSModManagerApp(config_store, language=language)
     app.mainloop()

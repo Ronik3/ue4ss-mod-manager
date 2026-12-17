@@ -66,6 +66,21 @@ class ConfigStore:
                     pass
 
     @property
+    def language(self) -> str | None:
+        value = self.data.get("language")
+        if isinstance(value, str) and value.strip():
+            return value.strip().lower()
+        return None
+
+    @language.setter
+    def language(self, value: str | None) -> None:
+        if value is None:
+            self.data.pop("language", None)
+        else:
+            self.data["language"] = str(value)
+        self.save()
+
+    @property
     def game_dir(self) -> Path | None:
         value = self.data.get("game_dir")
         if isinstance(value, str) and value.strip():

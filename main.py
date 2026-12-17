@@ -30,9 +30,10 @@ def main() -> None:
             root.withdraw()
             messagebox.showerror(
                 "UE4SS Mod Manager",
-                "Не удалось запустить интерфейс.\n"
+                "Could not start the interface. / Не удалось запустить интерфейс.\n"
                 f"{exc}\n\n"
-                "Установите зависимости: pip install -r requirements.txt",
+                "Install dependencies / Установите зависимости:\n"
+                "pip install -r requirements.txt",
             )
             root.destroy()
         except Exception:

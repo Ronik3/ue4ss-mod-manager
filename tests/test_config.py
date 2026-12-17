@@ -17,6 +17,16 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(path.is_file())
             self.assertEqual(ConfigStore(path).game_dir, game_dir)
 
+    def test_language_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "config.json"
+            store = ConfigStore(path)
+            self.assertIsNone(store.language)
+            store.language = "ru"
+            self.assertEqual(ConfigStore(path).language, "ru")
+            store.language = "EN"
+            self.assertEqual(ConfigStore(path).language, "en")
+
     def test_corrupt_config_falls_back_to_empty(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "config.json"
